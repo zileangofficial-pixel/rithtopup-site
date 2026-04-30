@@ -5,21 +5,81 @@ import GameCard from "@/components/GameCard";
 import RecentOrdersTicker from "@/components/RecentOrdersTicker";
 import HeroCarousel from "@/components/HeroCarousel";
 import Link from "next/link";
-import { Zap, ShieldCheck, BadgePercent, Gamepad2, UserRoundCheck, CreditCard, ArrowRight, Search, Sparkles } from "lucide-react";
+import { Zap, ShieldCheck, BadgePercent, Gamepad2, UserRoundCheck, CreditCard, ArrowRight, Search, Sparkles, AlertTriangle, RefreshCw } from "lucide-react";
+
+function DatabaseError({ message }: { message: string }) {
+  const isDatabaseUrlMissing = message.includes("DATABASE_URL");
+  
+  return (
+    <div className="min-h-screen bg-fox-bg flex items-center justify-center p-4">
+      <div className="max-w-md w-full">
+        <div className="rounded-2xl border border-fox-border/60 bg-fox-card/80 backdrop-blur-sm p-8 text-center shadow-xl">
+          <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/10 text-amber-500 mb-6">
+            <AlertTriangle className="h-8 w-8" strokeWidth={2} />
+          </div>
+          
+          <h1 className="font-display text-2xl font-bold mb-3">
+            {isDatabaseUrlMissing ? "Database Not Connected" : "Connection Error"}
+          </h1>
+          
+          <p className="text-fox-muted text-sm mb-6 leading-relaxed">
+            {isDatabaseUrlMissing 
+              ? "The database connection is not configured. Please set up your DATABASE_URL environment variable to continue."
+              : "We couldn't connect to the database. Please try again or contact support if the issue persists."
+            }
+          </p>
+          
+          {isDatabaseUrlMissing && (
+            <div className="rounded-xl bg-fox-surface/60 border border-fox-border/40 p-4 mb-6 text-left">
+              <p className="text-xs font-medium text-fox-muted mb-2">To fix this:</p>
+              <ol className="text-xs text-fox-muted space-y-1.5 list-decimal list-inside">
+                <li>Click Settings (top right)</li>
+                <li>Go to the Vars section</li>
+                <li>Add your <code className="text-fox-primary font-mono bg-fox-primary/10 px-1.5 py-0.5 rounded">DATABASE_URL</code></li>
+              </ol>
+            </div>
+          )}
+          
+          <a 
+            href="/" 
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-fox-primary px-6 py-3 text-sm font-semibold text-white transition-all duration-300 hover:bg-fox-primary/90 hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Try Again
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
+async function getHomePageData() {
+  try {
+    const [games, banners] = await Promise.all([
+      prisma.game.findMany({
+        where: { active: true },
+        orderBy: [{ featured: "desc" }, { sortOrder: "asc" }],
+      }),
+      prisma.heroBanner.findMany({
+        where: { active: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+    ]);
+    return { games, banners, error: null };
+  } catch (error) {
+    console.error("Database connection error:", error);
+    return { games: [], banners: [], error: error instanceof Error ? error.message : "Database connection failed" };
+  }
+}
+
 export default async function HomePage() {
-  const [games, banners] = await Promise.all([
-    prisma.game.findMany({
-      where: { active: true },
-      orderBy: [{ featured: "desc" }, { sortOrder: "asc" }],
-    }),
-    prisma.heroBanner.findMany({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-    }),
-  ]);
+  const { games, banners, error } = await getHomePageData();
+
+  if (error) {
+    return <DatabaseError message={error} />;
+  }
 
   return (
     <>
